@@ -1,0 +1,106 @@
+%if 0%{?eln}
+%define _empty_manifest_terminate_build 0
+%endif
+
+Name:           amberol
+Version:        2026.1
+Release:        2%{?dist}
+Summary:        A small and simple music player
+License:        GPL-3.0-or-later AND CC-BY-SA-3.0 AND CC0-1.0
+URL:            https://gitlab.gnome.org/World/amberol
+BugURL:         https://github.com/Infiniti151/flatpak-apps/issues
+
+Source0:        %{url}/-/archive/%{version}/%{name}-%{version}.tar.gz
+# Generated from upstream Cargo.lock by .copr/Makefile.
+Source1:        vendor.tar.xz
+
+BuildRequires:  meson >= 0.59.0
+BuildRequires:  gcc
+BuildRequires:  rust
+BuildRequires:  cargo
+BuildRequires:  blueprint-compiler
+BuildRequires:  pkgconfig(gtk4) >= 4.19.5
+BuildRequires:  pkgconfig(libadwaita-1) >= 1.8
+BuildRequires:  pkgconfig(gstreamer-1.0) >= 1.20
+BuildRequires:  pkgconfig(gstreamer-audio-1.0)
+BuildRequires:  pkgconfig(gstreamer-play-1.0)
+BuildRequires:  pkgconfig(gstreamer-plugins-base-1.0)
+BuildRequires:  pkgconfig(gstreamer-plugins-bad-1.0)
+BuildRequires:  desktop-file-utils
+BuildRequires:  libappstream-glib
+BuildRequires:  gettext
+BuildRequires:  cargo-rpm-macros
+
+Requires:       gtk4 >= 4.19.5
+Requires:       libadwaita
+Requires:       gstreamer1-plugins-base
+Requires:       gstreamer1-plugins-good
+Requires:       gstreamer1-plugins-bad-free
+Requires:       hicolor-icon-theme
+
+%description
+Amberol is a music player with no delusions of grandeur. If you want
+to play music and nothing else, Amberol is the right tool.
+
+%prep
+%autosetup -n %{name}-%{version}
+tar -xf "%{SOURCE1}"
+mkdir -p .cargo
+cat > .cargo/config.toml <<'EOF'
+[net]
+offline = true
+
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+EOF
+
+%build
+export CARGO_HOME="$(pwd)/cargo-home"
+%cargo_vendor_manifest
+%meson -Dprofile=default --wrap-mode=nodownload
+%meson_build
+
+%install
+export CARGO_HOME="$(pwd)/cargo-home"
+%meson_install
+%find_lang %{name}
+
+%check
+%meson_test --no-suite lint
+desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
+appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/*.metainfo.xml
+
+%files -f %{name}.lang
+%license LICENSES/CC-BY-SA-3.0.txt
+%license LICENSES/CC0-1.0.txt
+%license LICENSES/GPL-3.0-or-later.txt
+%license cargo-vendor.txt
+%doc README.md
+%{_bindir}/%{name}
+%{_datadir}/%{name}/
+%{_datadir}/applications/*.desktop
+%{_datadir}/glib-2.0/schemas/*.gschema.xml
+%{_datadir}/metainfo/*.metainfo.xml
+%{_datadir}/dbus-1/services/*.service
+%{_datadir}/icons/hicolor/*/apps/*.*
+
+%changelog
+* Wed Dec 09 2026 Dmitry Kobelev <43450651+vertigo-red@users.noreply.github.com> - 2026.1-2
+- Vendor locked Rust dependencies during Copr SRPM creation.
+- Generate bundled crate provides from the vendor manifest.
+
+* Sun May 10 2026 Infiniti151 <43163551+Infiniti151@users.noreply.github.com> - 2026.1-1
+- Amberol 2026.1
+- Changes since 2025.1
+- ====================
+- Changed
+- -------
+- - Update dependencies [!171, !184, !187]
+- - Switch to Blueprint for UI definition files
+- - Use AdwShortcutsDialog instead of GtkShortcutsWindow
+- Fixed
+- -----
+- ... (see upstream for full release notes)
